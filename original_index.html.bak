@@ -1,0 +1,1938 @@
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D PDF Book Studio</title>
+<style>
+  :root {
+    --bg-dark: #0e1015;
+    --glass-bg: rgba(18, 21, 28, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --text-main: #f4f1ea;
+    --text-muted: #a6aab5;
+    --accent: #e0b36a;
+    --accent-hover: #f2c880;
+    --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--text-main);
+  }
+
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  #canvas-container:active {
+    cursor: grabbing;
+  }
+
+  /* Top HUD */
+  .top-bar {
+    position: fixed;
+    top: 18px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .brand-pill, .action-group {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    padding: 8px 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .brand-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #e0b36a, #9e6b2d);
+    display: grid;
+    place-items: center;
+    color: #16120c;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: -0.5px;
+    flex-shrink: 0;
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .brand-title {
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: 0.2px;
+  }
+
+  .book-name {
+    font-size: 11px;
+    color: var(--text-muted);
+    max-width: 200px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-main);
+    border-radius: 10px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 550;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    background: rgba(255, 255, 255, 0.13);
+    transform: translateY(-1px);
+  }
+
+  .btn:active {
+    transform: translateY(0);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #c58f3d);
+    color: #161108;
+    font-weight: 650;
+    box-shadow: 0 4px 16px rgba(224, 179, 106, 0.3);
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(135deg, var(--accent-hover), #d7a04a);
+    box-shadow: 0 6px 20px rgba(224, 179, 106, 0.45);
+  }
+
+  .btn-icon {
+    padding: 8px;
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+  }
+
+  .btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(224, 179, 106, 0.14);
+  }
+
+  #pdf-input {
+    display: none;
+  }
+
+  /* Bottom Controls */
+  .bottom-bar {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 8px 14px;
+    box-shadow: var(--shadow);
+    max-width: calc(100vw - 28px);
+  }
+
+  .page-slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 6px;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 150px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.18);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(224, 179, 106, 0.6);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+  }
+
+  .page-indicator {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    min-width: 96px;
+    text-align: center;
+  }
+
+  .divider {
+    width: 1px;
+    height: 22px;
+    background: var(--glass-border);
+  }
+
+  /* Hint badge */
+  .hint-pill {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 18, 24, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--text-muted);
+    pointer-events: none;
+    z-index: 15;
+    transition: opacity 0.5s ease;
+    white-space: nowrap;
+  }
+
+  /* Drag & Drop Overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(12, 14, 20, 0.84);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .drop-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .drop-box {
+    width: min(460px, 86vw);
+    padding: 44px 32px;
+    border: 2px dashed var(--accent);
+    border-radius: 24px;
+    background: rgba(224, 179, 106, 0.06);
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  .drop-box h2 {
+    font-size: 22px;
+    margin: 14px 0 8px;
+    color: var(--accent);
+  }
+
+  .drop-box p {
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  /* Loading Toast */
+  .toast {
+    position: fixed;
+    top: 82px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 40;
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s ease;
+    box-shadow: var(--shadow);
+  }
+
+  .toast.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(224, 179, 106, 0.25);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (max-width: 720px) {
+    .top-bar { top: 12px; left: 12px; right: 12px; }
+    .brand-text .book-name { display: none; }
+    .btn span.hide-sm { display: none; }
+    input[type="range"] { width: 90px; }
+    .page-indicator { min-width: 72px; font-size: 11px; }
+    .hint-pill { display: none; }
+  }
+</style>
+
+<!-- PDF.js CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+</script>
+
+<!-- Three.js Import Map -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<!-- Top Bar -->
+<div class="top-bar">
+  <div class="brand-pill">
+    <div class="brand-icon">3D</div>
+    <div class="brand-text">
+      <span class="brand-title">PDF to 3D Book</span>
+      <span class="book-name" id="book-name">Codex Architectura (Sample)</span>
+    </div>
+  </div>
+
+  <div class="action-group">
+    <button class="btn btn-icon" id="btn-theme" title="Switch Lighting Mood">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+    </button>
+    <button class="btn btn-icon" id="btn-reset-cam" title="Reset Camera View">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <label for="pdf-input" class="btn btn-primary" title="Upload any PDF file">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>Open PDF</span>
+    </label>
+    <input type="file" id="pdf-input" accept="application/pdf,.pdf" />
+  </div>
+</div>
+
+<!-- Hint -->
+<div class="hint-pill" id="hint-pill">
+  Click pages to flip &bull; Drag to orbit &bull; Scroll to zoom &bull; Drop any PDF file here
+</div>
+
+<!-- Bottom Controls -->
+<div class="bottom-bar">
+  <button class="btn btn-icon" id="btn-first" title="Front Cover (Home)">
+    <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+  </button>
+  <button class="btn btn-icon" id="btn-prev" title="Previous Page (Left Arrow)">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+
+  <div class="page-slider-wrap">
+    <input type="range" id="page-slider" min="0" max="6" value="0" step="1" />
+    <span class="page-indicator" id="page-indicator">Front Cover</span>
+  </div>
+
+  <button class="btn btn-icon" id="btn-next" title="Next Page (Right Arrow)">
+    <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+  <button class="btn btn-icon" id="btn-last" title="Back Cover (End)">
+    <svg viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+  </button>
+
+  <div class="divider"></div>
+
+  <button class="btn btn-icon" id="btn-auto" title="Auto Flip Pages">
+    <svg viewBox="0 0 24 24" id="icon-play"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+  </button>
+</div>
+
+<!-- Drag & Drop Overlay -->
+<div class="drop-overlay" id="drop-overlay">
+  <div class="drop-box">
+    <svg style="width:48px;height:48px;color:#e0b36a;margin:auto;" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="12" y1="18" x2="12" y2="12"/>
+      <polyline points="9 15 12 12 15 15"/>
+    </svg>
+    <h2>Drop PDF to Convert</h2>
+    <p>Your PDF will be transformed into an interactive 3D hardcover book</p>
+  </div>
+</div>
+
+<!-- Loading Toast -->
+<div class="toast" id="toast">
+  <div class="spinner" id="toast-spinner"></div>
+  <span id="toast-text">Converting PDF to 3D book...</span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ============================================================================
+// 1. SCENE, CAMERA, RENDERER & LIGHTING
+// ============================================================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+const defaultCamPos = new THREE.Vector3(0, 4.4, 6.4);
+const defaultTarget = new THREE.Vector3(0, 0.25, 0);
+camera.position.copy(defaultCamPos);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 2.6;
+controls.maxDistance = 14;
+controls.maxPolarAngle = Math.PI * 0.485;
+controls.target.copy(defaultTarget);
+
+// Lighting Themes
+const themes = [
+  {
+    name: 'Warm Library',
+    bg: 0x111319,
+    fog: 0x111319,
+    hemiSky: 0xffe8cc,
+    hemiGround: 0x261d17,
+    hemiInt: 0.75,
+    keyColor: 0xfff3de,
+    keyInt: 2.3,
+    rimColor: 0x8fb6ff,
+    rimInt: 0.7,
+    deskColor: 0x2a1f19
+  },
+  {
+    name: 'Bright Studio',
+    bg: 0x1e2430,
+    fog: 0x1e2430,
+    hemiSky: 0xffffff,
+    hemiGround: 0x4b5363,
+    hemiInt: 1.05,
+    keyColor: 0xffffff,
+    keyInt: 2.4,
+    rimColor: 0xdce8ff,
+    rimInt: 0.9,
+    deskColor: 0x353b47
+  },
+  {
+    name: 'Midnight Desk',
+    bg: 0x090b10,
+    fog: 0x090b10,
+    hemiSky: 0x9cb4e8,
+    hemiGround: 0x141620,
+    hemiInt: 0.55,
+    keyColor: 0xffd59e,
+    keyInt: 2.6,
+    rimColor: 0x6282ff,
+    rimInt: 1.1,
+    deskColor: 0x181b24
+  }
+];
+let currentThemeIdx = 0;
+
+scene.background = new THREE.Color(themes[0].bg);
+scene.fog = new THREE.FogExp2(themes[0].fog, 0.042);
+
+const hemiLight = new THREE.HemisphereLight(themes[0].hemiSky, themes[0].hemiGround, themes[0].hemiInt);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(themes[0].keyColor, themes[0].keyInt);
+keyLight.position.set(3.8, 8.5, 4.5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.width = 2048;
+keyLight.shadow.mapSize.height = 2048;
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 22;
+keyLight.shadow.camera.left = -5.5;
+keyLight.shadow.camera.right = 5.5;
+keyLight.shadow.camera.top = 5.5;
+keyLight.shadow.camera.bottom = -5.5;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.025;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(themes[0].rimColor, themes[0].rimInt);
+rimLight.position.set(-5.0, 4.0, -4.5);
+scene.add(rimLight);
+
+// ============================================================================
+// 2. PROCEDURAL ENVIRONMENT (WOOD DESK & ATMOSPHERIC DUST)
+// ============================================================================
+function createDeskTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#382a22';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  // Subtle wood grain lines
+  for (let i = 0; i < 420; i++) {
+    const y = Math.random() * 1024;
+    const h = 1 + Math.random() * 4;
+    const alpha = 0.03 + Math.random() * 0.06;
+    ctx.fillStyle = i % 2 === 0 ? `rgba(0,0,0,${alpha})` : `rgba(255,220,180,${alpha * 0.5})`;
+    ctx.fillRect(0, y, 1024, h);
+  }
+  // Soft radial vignette
+  const grad = ctx.createRadialGradient(512, 512, 80, 512, 512, 520);
+  grad.addColorStop(0, 'rgba(255,255,255,0.06)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
+const deskMat = new THREE.MeshStandardMaterial({
+  map: createDeskTexture(),
+  color: new THREE.Color(themes[0].deskColor),
+  roughness: 0.72,
+  metalness: 0.08
+});
+const deskMesh = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 0.4, 64), deskMat);
+deskMesh.position.y = -0.21;
+deskMesh.receiveShadow = true;
+scene.add(deskMesh);
+
+// Subtle floating dust particles
+const particleCount = 90;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(particleCount * 3);
+for (let i = 0; i < particleCount; i++) {
+  pPos[i * 3] = (Math.random() - 0.5) * 14;
+  pPos[i * 3 + 1] = 0.4 + Math.random() * 5.5;
+  pPos[i * 3 + 2] = (Math.random() - 0.5) * 12;
+}
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({
+  color: 0xf4dca8,
+  size: 0.032,
+  transparent: true,
+  opacity: 0.35,
+  depthWrite: false
+});
+const dustPoints = new THREE.Points(pGeo, pMat);
+scene.add(dustPoints);
+
+// ============================================================================
+// 3. PROCEDURAL TEXTURES (LEATHER, PAGE EDGES, ENDPAPER)
+// ============================================================================
+function createLeatherTexture(baseHex = '#192a3e') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 6500; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 0.6 + Math.random() * 1.8;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createPageEdgesTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ece6da';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let y = 0; y < 256; y += 3) {
+    const shade = 212 + Math.floor(Math.random() * 24);
+    ctx.fillStyle = `rgb(${shade}, ${shade - 5}, ${shade - 14})`;
+    ctx.fillRect(0, y, 256, 1.5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createEndpaperTexture() {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#efe8da';
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Elegant subtle geometric pattern
+  ctx.strokeStyle = 'rgba(160, 130, 82, 0.16)';
+  ctx.lineWidth = 1.2;
+  const step = 48;
+  for (let y = 0; y <= c.height + step; y += step) {
+    for (let x = 0; x <= c.width + step; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 16);
+      ctx.lineTo(x + 16, y);
+      ctx.lineTo(x, y + 16);
+      ctx.lineTo(x - 16, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  // Inner subtle shadow near spine
+  const grad = ctx.createLinearGradient(0, 0, c.width, 0);
+  grad.addColorStop(0, 'rgba(0,0,0,0.08)');
+  grad.addColorStop(0.12, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.88, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.08)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const leatherTex = createLeatherTexture('#18283b');
+const pageEdgeTex = createPageEdgesTexture();
+const endpaperTex = createEndpaperTexture();
+
+// ============================================================================
+// 4. BUILT-IN SAMPLE BOOK GENERATOR (BEAUTIFUL DEFAULT CONTENT)
+// ============================================================================
+function createSampleCoverTexture(isBack = false, title = 'CODEX ARCHITECTURA') {
+  const c = document.createElement('canvas');
+  c.width = 900;
+  c.height = 1200;
+  const ctx = c.getContext('2d');
+
+  // Deep navy-slate leather gradient
+  const bg = ctx.createLinearGradient(0, 0, 900, 1200);
+  bg.addColorStop(0, '#1e324a');
+  bg.addColorStop(0.5, '#132030');
+  bg.addColorStop(1, '#0d1622');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 900, 1200);
+
+  // Subtle grain
+  for (let i = 0; i < 8000; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.04)';
+    ctx.fillRect(Math.random() * 900, Math.random() * 1200, 2, 2);
+  }
+
+  // Gold foil border
+  ctx.strokeStyle = '#dfb56b';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(54, 54, 792, 1092);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(72, 72, 756, 1056);
+
+  // Corner ornaments
+  const corners = [[72, 72], [828, 72], [72, 1128], [828, 1128]];
+  ctx.fillStyle = '#dfb56b';
+  corners.forEach(([cx, cy]) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  if (!isBack) {
+    // Architectural compass / golden sacred geometry emblem
+    ctx.save();
+    ctx.translate(450, 540);
+    ctx.strokeStyle = 'rgba(223, 181, 107, 0.85)';
+    ctx.lineWidth = 2.5;
+    for (let r of [180, 152, 95, 36]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 36, Math.sin(a) * 36);
+      ctx.lineTo(Math.cos(a) * 180, Math.sin(a) * 180);
+      ctx.strokeStyle = 'rgba(223, 181, 107, 0.35)';
+      ctx.stroke();
+    }
+    // Inscribed golden hexagon & star
+    ctx.strokeStyle = '#f0cc86';
+    ctx.lineWidth = 2.4;
+    for (let offset of [0, Math.PI / 6]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const a = offset + (i / 6) * Math.PI * 2;
+        const x = Math.cos(a) * 152;
+        const y = Math.sin(a) * 152;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#f0cc86';
+    ctx.textAlign = 'center';
+    ctx.font = '600 22px Georgia, serif';
+    ctx.fillText('EDITION III  •  INTERACTIVE VOLUME', 450, 185);
+
+    ctx.font = 'bold 62px Georgia, serif';
+    ctx.fillText('CODEX', 450, 270);
+    ctx.font = '400 44px Georgia, serif';
+    ctx.fillText('ARCHITECTURA', 450, 326);
+
+    ctx.font = 'italic 24px Georgia, serif';
+    ctx.fillStyle = 'rgba(240, 204, 134, 0.85)';
+    ctx.fillText('Geometry, Light & The Art of 3D Books', 450, 820);
+
+    ctx.font = '500 18px -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillText('CLICK TO OPEN  •  OR DROP ANY PDF', 450, 1030);
+  } else {
+    ctx.save();
+    ctx.translate(450, 580);
+    ctx.strokeStyle = 'rgba(223, 181, 107, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 72, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 52, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(223, 181, 107, 0.85)';
+    ctx.textAlign = 'center';
+    ctx.font = 'italic 24px Georgia, serif';
+    ctx.fillText('“Architecture is the learned game, correct', 450, 400);
+    ctx.fillText('and magnificent, of forms assembled in the light.”', 450, 438);
+
+    ctx.font = '500 18px -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.fillText('3D PDF BOOK STUDIO', 450, 1040);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSamplePageTexture(pageNum) {
+  const c = document.createElement('canvas');
+  c.width = 900;
+  c.height = 1200;
+  const ctx = c.getContext('2d');
+
+  // Warm archival paper
+  ctx.fillStyle = '#fbf7ef';
+  ctx.fillRect(0, 0, 900, 1200);
+
+  // Subtle paper fibers
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(130,110,80,0.025)' : 'rgba(0,0,0,0.015)';
+    ctx.fillRect(Math.random() * 900, Math.random() * 1200, 3, 1);
+  }
+
+  // Spine shadow gradient (left side for odd pages, right side for even pages)
+  const isRightPage = pageNum % 2 === 1;
+  const spineGrad = isRightPage
+    ? ctx.createLinearGradient(0, 0, 110, 0)
+    : ctx.createLinearGradient(900, 0, 790, 0);
+  spineGrad.addColorStop(0, 'rgba(35, 25, 12, 0.16)');
+  spineGrad.addColorStop(1, 'rgba(35, 25, 12, 0)');
+  ctx.fillStyle = spineGrad;
+  ctx.fillRect(0, 0, 900, 1200);
+
+  // Header & Footer rules
+  ctx.strokeStyle = 'rgba(160, 130, 82, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(85, 105);
+  ctx.lineTo(815, 105);
+  ctx.moveTo(85, 1105);
+  ctx.lineTo(815, 1105);
+  ctx.stroke();
+
+  ctx.fillStyle = '#8b7350';
+  ctx.font = '600 16px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('CODEX ARCHITECTURA', 450, 86);
+  ctx.fillText(`—  ${pageNum}  —`, 450, 1142);
+
+  // Content per page
+  const chapters = [
+    {
+      kicker: 'CHAPTER I',
+      title: 'The Tactile Illusion',
+      body: [
+        'Digital documents often flatten the rich physicality of reading into an',
+        'endless vertical scroll. Yet the human mind remembers spatial layout—the',
+        'weight of a page turning, the gentle curve near the spine, and the warm',
+        'fall of light across archival paper.',
+        '',
+        'By reconstructing each PDF sheet as a subdivided curved mesh in 3D space,',
+        'ordinary documents regain their physical presence. Drag any PDF file onto',
+        'this canvas to immediately bind it into a hardcover volume.'
+      ],
+      art: 'goldenSpiral'
+    },
+    {
+      kicker: 'PLATE I',
+      title: 'Harmonic Proportions',
+      body: [
+        'Classical book design relies on the golden ratio (φ ≈ 1.618) and the',
+        'canon of page construction to balance typography with generous margins.',
+        'Notice how the spine shadow anchors each spread while the outer edge',
+        'catches specular highlights as the sheet arcs through the air.'
+      ],
+      art: 'isometricCube'
+    },
+    {
+      kicker: 'CHAPTER II',
+      title: 'Curvature & Physics',
+      body: [
+        'A real sheet of paper never rotates as a rigid board. As you lift the',
+        'corner, air resistance creates a graceful trailing wave along the outer',
+        'edge while the spine remains anchored in the binding.',
+        '',
+        'Our vertex deformation engine computes this dynamic bending in real time',
+        'at 60 frames per second, paired with dual-sided PBR paper materials and',
+        'soft PCF shadows cast onto the studio desk.'
+      ],
+      art: 'waveDiagram'
+    },
+    {
+      kicker: 'PLATE II',
+      title: 'Celestial Cartography',
+      body: [
+        'From Renaissance folios to modern technical blueprints, printed spreads',
+        'invite close inspection. Use your mouse or trackpad to orbit freely around',
+        'the book, zoom in to inspect fine typography, or switch lighting moods',
+        'from Warm Library to Bright Studio.'
+      ],
+      art: 'astrolabe'
+    },
+    {
+      kicker: 'CHAPTER III',
+      title: 'Convert Your Own PDF',
+      body: [
+        'Ready to see your own document in three dimensions? Click the "Open PDF"',
+        'button in the top-right corner, or simply drag and drop any PDF file',
+        'directly onto this window.',
+        '',
+        '• Automatic aspect-ratio matching for portrait or landscape PDFs',
+        '• High-resolution crisp rendering powered by PDF.js',
+        '• Instant lazy-loading & prefetching for multi-page documents'
+      ],
+      art: 'archPortal'
+    },
+    {
+      kicker: 'COLOPHON',
+      title: 'Crafted in WebGL',
+      body: [
+        'Set in Georgia & system sans-serif. Rendered in real-time Three.js with',
+        'ACES Filmic tone mapping, procedural leather & wood grain textures, and',
+        'dynamic page-stack thickness.',
+        '',
+        'Flip back to explore, or drop a PDF to begin your own volume.'
+      ],
+      art: 'colophon'
+    }
+  ];
+
+  const data = chapters[(pageNum - 1) % chapters.length];
+
+  // Kicker & Title
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#9c783f';
+  ctx.font = '700 17px -apple-system, sans-serif';
+  ctx.fillText(data.kicker, 95, 175);
+
+  ctx.fillStyle = '#1b222c';
+  ctx.font = 'bold 46px Georgia, serif';
+  ctx.fillText(data.title, 95, 232);
+
+  // Decorative artwork box
+  ctx.save();
+  ctx.translate(450, 480);
+  drawSampleArtwork(ctx, data.art);
+  ctx.restore();
+
+  // Body paragraphs
+  ctx.fillStyle = '#2c3038';
+  ctx.font = '24px Georgia, serif';
+  let y = 735;
+  for (const line of data.body) {
+    ctx.fillText(line, 95, y);
+    y += 38;
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+function drawSampleArtwork(ctx, type) {
+  ctx.strokeStyle = '#253952';
+  ctx.fillStyle = 'rgba(224, 179, 106, 0.14)';
+  ctx.lineWidth = 2;
+
+  // Frame
+  ctx.fillStyle = '#f3ece0';
+  ctx.fillRect(-355, -185, 710, 360);
+  ctx.strokeStyle = 'rgba(156, 120, 63, 0.45)';
+  ctx.strokeRect(-355, -185, 710, 360);
+
+  ctx.strokeStyle = '#1f344d';
+  if (type === 'goldenSpiral') {
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(-220, -135, 440, 270);
+    ctx.strokeRect(-220, -135, 270, 270);
+    ctx.strokeRect(50, -135, 170, 170);
+    ctx.strokeRect(115, 35, 105, 100);
+    ctx.strokeStyle = '#b98332';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(50, 135, 270, Math.PI, Math.PI * 1.5);
+    ctx.arc(50, 35, 170, Math.PI * 1.5, 0);
+    ctx.arc(115, 35, 105, 0, Math.PI * 0.5);
+    ctx.stroke();
+  } else if (type === 'isometricCube') {
+    const r = 135;
+    for (let s of [1, 0.65, 0.32]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+        const x = Math.cos(a) * r * s;
+        const y = Math.sin(a) * r * s;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.strokeStyle = i % 2 === 0 ? '#b98332' : 'rgba(31,52,77,0.4)';
+      ctx.stroke();
+    }
+  } else if (type === 'waveDiagram') {
+    for (let k = 0; k < 7; k++) {
+      ctx.beginPath();
+      ctx.strokeStyle = k === 3 ? '#b98332' : `rgba(31, 52, 77, ${0.18 + k * 0.1})`;
+      ctx.lineWidth = k === 3 ? 3 : 1.6;
+      for (let x = -300; x <= 300; x += 8) {
+        const t = (x + 300) / 600;
+        const y = Math.sin(t * Math.PI * 2 + k * 0.35) * (75 - Math.abs(k - 3) * 14);
+        x === -300 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else if (type === 'astrolabe') {
+    for (let r of [140, 115, 78, 38]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#b98332';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 140, 52, 0.35, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 140, 52, -0.35, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (type === 'archPortal') {
+    for (let i = 0; i < 5; i++) {
+      const w = 220 - i * 32;
+      const h = 110 - i * 14;
+      ctx.strokeStyle = i === 0 ? '#b98332' : '#1f344d';
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, 130);
+      ctx.lineTo(-w / 2, -20);
+      ctx.arc(0, -20, w / 2, Math.PI, 0);
+      ctx.lineTo(w / 2, 130);
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = '#b98332';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 85, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#1f344d';
+    ctx.font = 'italic 30px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('FINIS', 0, 10);
+  }
+}
+
+// ============================================================================
+// 5. 3D BOOK ENGINE (HARDCOVER, DYNAMIC SPINE, CURVED TURNING SHEETS)
+// ============================================================================
+class Book3D {
+  constructor() {
+    this.root = new THREE.Group();
+    scene.add(this.root);
+
+    // Book dimensions (auto-adjusted to PDF aspect ratio)
+    this.pageW = 2.45;
+    this.pageH = 3.35;
+    this.coverOverhang = 0.08;
+    this.coverThick = 0.055;
+    this.stackThick = 0.24;
+
+    // Book content state
+    this.totalSheets = 3; // 6 sample inner pages
+    this.state = 0;       // 0 = Closed Front, 1..S+1 = Open Spreads, S+2 = Closed Back
+    this.frontProgress = 0; // 0 = closed right, 1 = open left
+    this.backProgress = 0;  // 0 = open right, 1 = closed left
+
+    // Page provider (sample or PDF)
+    this.pageProvider = null;
+    this.frontCoverTex = createSampleCoverTexture(false);
+    this.backCoverTex = createSampleCoverTexture(true);
+
+    // Active sheet pool: Map<sheetIndex, SheetObj>
+    this.sheets = new Map();
+    this.sheetSegX = 28;
+    this.sheetSegY = 10;
+
+    this.buildStaticParts();
+    this.initSampleProvider();
+    this.syncVisibleSheets();
+  }
+
+  initSampleProvider() {
+    const cache = new Map();
+    this.pageProvider = {
+      totalSheets: 3,
+      getPageTexture: (pageNum, onReady) => {
+        if (cache.has(pageNum)) {
+          onReady(cache.get(pageNum));
+          return;
+        }
+        const tex = createSamplePageTexture(pageNum);
+        cache.set(pageNum, tex);
+        onReady(tex);
+      }
+    };
+    this.totalSheets = 3;
+  }
+
+  buildStaticParts() {
+    // Clear previous if rebuilding for new aspect ratio
+    while (this.root.children.length) {
+      this.root.remove(this.root.children[0]);
+    }
+    this.sheets.clear();
+
+    const cw = this.pageW + this.coverOverhang;
+    const ch = this.pageH + this.coverOverhang * 2;
+    const ct = this.coverThick;
+
+    // Materials
+    const leatherMat = new THREE.MeshStandardMaterial({
+      map: leatherTex,
+      roughness: 0.62,
+      metalness: 0.12
+    });
+    const endpaperMat = new THREE.MeshStandardMaterial({
+      map: endpaperTex,
+      roughness: 0.85,
+      metalness: 0.02
+    });
+    this.frontArtMat = new THREE.MeshStandardMaterial({
+      map: this.frontCoverTex,
+      roughness: 0.45,
+      metalness: 0.1
+    });
+    this.backArtMat = new THREE.MeshStandardMaterial({
+      map: this.backCoverTex,
+      roughness: 0.45,
+      metalness: 0.1
+    });
+
+    // FRONT COVER PIVOT (rotates around X=0 spine)
+    this.frontCoverPivot = new THREE.Group();
+    const frontCoverGeo = new THREE.BoxGeometry(cw, ct, ch);
+    // Box faces: 0:+x, 1:-x, 2:+y (outer front when closed), 3:-y (inside front cover), 4:+z, 5:-z
+    const frontCoverMats = [
+      leatherMat, leatherMat,
+      this.frontArtMat,
+      endpaperMat,
+      leatherMat, leatherMat
+    ];
+    this.frontCoverMesh = new THREE.Mesh(frontCoverGeo, frontCoverMats);
+    this.frontCoverMesh.position.set(cw / 2, 0, 0);
+    this.frontCoverMesh.castShadow = true;
+    this.frontCoverMesh.receiveShadow = true;
+    this.frontCoverPivot.add(this.frontCoverMesh);
+    this.root.add(this.frontCoverPivot);
+
+    // BACK COVER PIVOT (rotates around X=0 spine)
+    this.backCoverPivot = new THREE.Group();
+    const backCoverGeo = new THREE.BoxGeometry(cw, ct, ch);
+    // Box faces: 2:+y (inside back cover when open), 3:-y (outer back cover, faces UP when rotated PI!)
+    const backCoverMats = [
+      leatherMat, leatherMat,
+      endpaperMat,
+      this.backArtMat,
+      leatherMat, leatherMat
+    ];
+    this.backCoverMesh = new THREE.Mesh(backCoverGeo, backCoverMats);
+    this.backCoverMesh.position.set(cw / 2, 0, 0);
+    this.backCoverMesh.castShadow = true;
+    this.backCoverMesh.receiveShadow = true;
+    this.backCoverPivot.add(this.backCoverMesh);
+    this.root.add(this.backCoverPivot);
+
+    // DYNAMIC SPINE
+    const spineW = this.stackThick + ct * 2.1;
+    const spineGeo = new THREE.BoxGeometry(ct * 1.15, spineW, ch);
+    this.spineMesh = new THREE.Mesh(spineGeo, leatherMat);
+    this.spineMesh.castShadow = true;
+    this.spineMesh.receiveShadow = true;
+    this.root.add(this.spineMesh);
+
+    // Gold spine bands
+    const bandMat = new THREE.MeshStandardMaterial({
+      color: 0xdcb368,
+      roughness: 0.32,
+      metalness: 0.78
+    });
+    for (let zOff of [-ch * 0.36, -ch * 0.18, ch * 0.18, ch * 0.36]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(ct * 1.28, spineW * 0.96, 0.045), bandMat);
+      band.position.z = zOff;
+      this.spineMesh.add(band);
+    }
+
+    // PAGE STACK BLOCKS (Left & Right thickness blocks)
+    const edgeMat = new THREE.MeshStandardMaterial({
+      map: pageEdgeTex,
+      roughness: 0.85,
+      metalness: 0.02
+    });
+    const topPaperMat = new THREE.MeshStandardMaterial({
+      color: 0xf7f2e8,
+      roughness: 0.9
+    });
+    const stackMats = [edgeMat, edgeMat, topPaperMat, topPaperMat, edgeMat, edgeMat];
+
+    this.rightStackMesh = new THREE.Mesh(new THREE.BoxGeometry(this.pageW - 0.03, 1, this.pageH - 0.02), stackMats);
+    this.rightStackMesh.castShadow = true;
+    this.rightStackMesh.receiveShadow = true;
+    this.root.add(this.rightStackMesh);
+
+    this.leftStackMesh = new THREE.Mesh(new THREE.BoxGeometry(this.pageW - 0.03, 1, this.pageH - 0.02), stackMats);
+    this.leftStackMesh.castShadow = true;
+    this.leftStackMesh.receiveShadow = true;
+    this.root.add(this.leftStackMesh);
+
+    // Group for curved turning & resting top sheets
+    this.sheetsGroup = new THREE.Group();
+    this.root.add(this.sheetsGroup);
+  }
+
+  createSheetObject(sheetIndex) {
+    const group = new THREE.Group();
+    const frontGeo = new THREE.PlaneGeometry(this.pageW, this.pageH, this.sheetSegX, this.sheetSegY);
+    const backGeo = new THREE.PlaneGeometry(this.pageW, this.pageH, this.sheetSegX, this.sheetSegY);
+
+    // Flip U on backGeo so text reads correctly when turned to the left side
+    const backUV = backGeo.attributes.uv;
+    for (let i = 0; i < backUV.count; i++) {
+      backUV.setX(i, 1 - backUV.getX(i));
+    }
+
+    const frontMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.82,
+      metalness: 0.02,
+      side: THREE.FrontSide
+    });
+    const backMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.82,
+      metalness: 0.02,
+      side: THREE.BackSide
+    });
+
+    const frontMesh = new THREE.Mesh(frontGeo, frontMat);
+    frontMesh.castShadow = true;
+    frontMesh.receiveShadow = true;
+
+    const backMesh = new THREE.Mesh(backGeo, backMat);
+    backMesh.castShadow = true;
+    backMesh.receiveShadow = true;
+
+    group.add(frontMesh);
+    group.add(backMesh);
+    this.sheetsGroup.add(group);
+
+    const turnedCount = Math.max(0, Math.min(this.totalSheets, this.state - 1));
+    const initialP = sheetIndex < turnedCount ? 1 : 0;
+
+    const sheetObj = {
+      index: sheetIndex,
+      group,
+      frontGeo,
+      backGeo,
+      frontMat,
+      backMat,
+      progress: initialP,
+      target: initialP,
+      dir: 1
+    };
+
+    // Request textures
+    const frontPageNum = sheetIndex * 2 + 1;
+    const backPageNum = sheetIndex * 2 + 2;
+
+    this.pageProvider.getPageTexture(frontPageNum, (tex) => {
+      frontMat.map = tex;
+      frontMat.needsUpdate = true;
+    });
+    this.pageProvider.getPageTexture(backPageNum, (tex) => {
+      backMat.map = tex;
+      backMat.needsUpdate = true;
+    });
+
+    this.sheets.set(sheetIndex, sheetObj);
+    return sheetObj;
+  }
+
+  deformSheet(sheetObj, openFactor) {
+    const t = sheetObj.progress;
+    const w = this.pageW;
+    const h = this.pageH;
+    const segX = this.sheetSegX;
+    const segY = this.sheetSegY;
+
+    // Base resting Y height on left vs right stack
+    const rightY = this.coverThick + this.stackThick * (1 - (sheetObj.index + 0.5) / Math.max(1, this.totalSheets));
+    const leftY = this.coverThick + this.stackThick * ((sheetObj.index + 0.5) / Math.max(1, this.totalSheets));
+    const baseY = THREE.MathUtils.lerp(rightY, leftY, t);
+
+    // Base rotation angle: 0 (right) -> PI (left)
+    const theta = t * Math.PI;
+    const flipBell = Math.sin(t * Math.PI); // 0 at rest, 1 at midpoint
+
+    const frontPos = sheetObj.frontGeo.attributes.position;
+    const backPos = sheetObj.backGeo.attributes.position;
+
+    let idx = 0;
+    for (let iy = 0; iy <= segY; iy++) {
+      const v = iy / segY; // 0 (top/back) to 1 (bottom/front)
+      const z = (v - 0.5) * h;
+
+      for (let ix = 0; ix <= segX; ix++) {
+        const u = ix / segX; // 0 (spine) to 1 (outer edge)
+        const r = u * w;
+
+        // Paper lag/curl during turn
+        const lag = sheetObj.dir * flipBell * 0.44 * Math.pow(u, 1.35);
+        // Subtle corner peel variation along Z
+        const cornerPeel = flipBell * 0.06 * u * (v - 0.5);
+        const localAngle = Math.max(-0.08, Math.min(Math.PI + 0.08, theta - lag + cornerPeel));
+
+        // Realistic open-book gull-wing curve when resting
+        const restCurve = Math.sin(u * Math.PI) * 0.135 * (1 - u * 0.35) * openFactor * (1 - flipBell * 0.85);
+        // Slight upward lift at spine during turn
+        const liftY = flipBell * 0.06 * Math.sin(u * Math.PI);
+
+        const x = Math.cos(localAngle) * r;
+        const y = baseY + Math.sin(localAngle) * r + restCurve + liftY;
+
+        // Normal direction for tiny front/back separation (eliminates Z-fighting)
+        const nx = -Math.sin(localAngle);
+        const ny = Math.cos(localAngle);
+        const eps = 0.0018;
+
+        frontPos.setXYZ(idx, x + nx * eps, y + ny * eps, z);
+        backPos.setXYZ(idx, x - nx * eps, y - ny * eps, z);
+        idx++;
+      }
+    }
+
+    frontPos.needsUpdate = true;
+    backPos.needsUpdate = true;
+    sheetObj.frontGeo.computeVertexNormals();
+    sheetObj.backGeo.computeVertexNormals();
+  }
+
+  setState(newState) {
+    const maxState = this.totalSheets + 2;
+    const clamped = Math.max(0, Math.min(maxState, newState));
+    if (clamped === this.state) return;
+
+    const dir = clamped > this.state ? 1 : -1;
+    this.state = clamped;
+
+    const turnedCount = Math.max(0, Math.min(this.totalSheets, this.state - 1));
+
+    // Ensure needed sheets exist and set their targets
+    for (let i = 0; i < this.totalSheets; i++) {
+      const target = i < turnedCount ? 1 : 0;
+      const existing = this.sheets.get(i);
+      if (existing) {
+        if (existing.target !== target) {
+          existing.dir = target > existing.progress ? 1 : -1;
+          existing.target = target;
+        }
+      } else if (
+        i === turnedCount - 1 ||
+        i === turnedCount ||
+        (dir > 0 && i === turnedCount - 1) ||
+        (dir < 0 && i === turnedCount)
+      ) {
+        const s = this.createSheetObject(i);
+        // If newly created as a turning sheet, start from previous side
+        if (dir > 0 && i === turnedCount - 1) {
+          s.progress = 0;
+          s.target = 1;
+          s.dir = 1;
+        } else if (dir < 0 && i === turnedCount) {
+          s.progress = 1;
+          s.target = 0;
+          s.dir = -1;
+        }
+      }
+    }
+
+    this.syncVisibleSheets();
+    updateUI();
+  }
+
+  syncVisibleSheets() {
+    const turnedCount = Math.max(0, Math.min(this.totalSheets, this.state - 1));
+
+    // Ensure top resting left & right sheets exist
+    if (turnedCount > 0 && !this.sheets.has(turnedCount - 1)) {
+      const s = this.createSheetObject(turnedCount - 1);
+      s.progress = 1;
+      s.target = 1;
+    }
+    if (turnedCount < this.totalSheets && !this.sheets.has(turnedCount)) {
+      const s = this.createSheetObject(turnedCount);
+      s.progress = 0;
+      s.target = 0;
+    }
+
+    // Prefetch adjacent pages in background if PDF
+    if (this.pageProvider && this.pageProvider.prefetch) {
+      this.pageProvider.prefetch(turnedCount);
+    }
+  }
+
+  loadPDFBook(pdfDoc, fileName, aspectRatio) {
+    // Adjust book dimensions to match PDF aspect ratio
+    this.pageH = 3.35;
+    this.pageW = THREE.MathUtils.clamp(this.pageH * aspectRatio, 1.85, 3.6);
+    const numPages = pdfDoc.numPages;
+
+    // Front cover uses Page 1; inner sheets use Pages 2..N (or Page 1 if single-page PDF)
+    const innerPageCount = numPages === 1 ? 1 : numPages - 1;
+    this.totalSheets = Math.max(1, Math.ceil(innerPageCount / 2));
+    this.stackThick = THREE.MathUtils.clamp(0.10 + this.totalSheets * 0.012, 0.14, 0.38);
+
+    // LRU Texture cache for PDF pages
+    const texCache = new Map();
+    const pending = new Set();
+    const maxCache = 24;
+
+    const renderPDFPage = async (pdfPageNum, onDone) => {
+      if (pdfPageNum > numPages) {
+        // Blank cream back page for odd-page PDFs
+        onDone(endpaperTex);
+        return;
+      }
+      if (texCache.has(pdfPageNum)) {
+        const t = texCache.get(pdfPageNum);
+        texCache.delete(pdfPageNum);
+        texCache.set(pdfPageNum, t);
+        onDone(t);
+        return;
+      }
+      if (pending.has(pdfPageNum)) return;
+      pending.add(pdfPageNum);
+
+      try {
+        const page = await pdfDoc.getPage(pdfPageNum);
+        const vp0 = page.getViewport({ scale: 1 });
+        const targetWidth = 1024;
+        const scale = Math.min(2.4, targetWidth / vp0.width);
+        const viewport = page.getViewport({ scale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext('2d');
+
+        // Crisp white paper background
+        ctx.fillStyle = '#fdfbf7';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        // Subtle spine shading overlay for 3D realism
+        const isRight = (pdfPageNum % 2 === 0);
+        const grad = isRight
+          ? ctx.createLinearGradient(0, 0, canvas.width * 0.11, 0)
+          : ctx.createLinearGradient(canvas.width, 0, canvas.width * 0.89, 0);
+        grad.addColorStop(0, 'rgba(20, 14, 6, 0.16)');
+        grad.addColorStop(1, 'rgba(20, 14, 6, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+        texCache.set(pdfPageNum, tex);
+        if (texCache.size > maxCache) {
+          const oldestKey = texCache.keys().next().value;
+          const oldTex = texCache.get(oldestKey);
+          oldTex.dispose();
+          texCache.delete(oldestKey);
+        }
+        onDone(tex);
+      } catch (err) {
+        console.error('PDF page render error:', err);
+      } finally {
+        pending.delete(pdfPageNum);
+      }
+    };
+
+    // Set provider
+    this.pageProvider = {
+      totalSheets: this.totalSheets,
+      getPageTexture: (innerIndex, onReady) => {
+        const pdfPageNum = numPages === 1 ? 1 : innerIndex + 1;
+        renderPDFPage(pdfPageNum, onReady);
+      },
+      prefetch: (turnedCount) => {
+        for (let offset = -1; offset <= 2; offset++) {
+          const s = turnedCount + offset;
+          if (s >= 0 && s < this.totalSheets) {
+            const p1 = numPages === 1 ? 1 : s * 2 + 2;
+            const p2 = numPages === 1 ? 1 : s * 2 + 3;
+            if (p1 <= numPages && !texCache.has(p1)) renderPDFPage(p1, () => {});
+            if (p2 <= numPages && !texCache.has(p2)) renderPDFPage(p2, () => {});
+          }
+        }
+      }
+    };
+
+    // Back cover with filename
+    this.backCoverTex = createSampleCoverTexture(true, fileName);
+
+    // Rebuild 3D geometry for new aspect ratio
+    this.state = 0;
+    this.frontProgress = 0;
+    this.backProgress = 0;
+    this.buildStaticParts();
+
+    // Render Page 1 onto the Hardcover Front
+    renderPDFPage(1, (tex) => {
+      this.frontCoverTex = tex;
+      this.frontArtMat.map = tex;
+      this.frontArtMat.needsUpdate = true;
+    });
+
+    this.syncVisibleSheets();
+    updateUI();
+  }
+
+  update(dt) {
+    const speed = Math.min(1, dt * 6.5);
+
+    // Smooth Front & Back cover progress
+    const targetFront = this.state >= 1 ? 1 : 0;
+    const targetBack = this.state === this.totalSheets + 2 ? 1 : 0;
+    this.frontProgress = THREE.MathUtils.lerp(this.frontProgress, targetFront, speed);
+    this.backProgress = THREE.MathUtils.lerp(this.backProgress, targetBack, speed);
+    if (Math.abs(this.frontProgress - targetFront) < 0.001) this.frontProgress = targetFront;
+    if (Math.abs(this.backProgress - targetBack) < 0.001) this.backProgress = targetBack;
+
+    // Open factor: 1 when open, 0 when closed front or closed back
+    const openFactor = this.frontProgress * (1 - this.backProgress);
+
+    // Center the book smoothly whether closed or open
+    const targetX = (-this.pageW / 2) * (1 - this.frontProgress) + (this.pageW / 2) * this.backProgress;
+    this.root.position.x = targetX;
+
+    // Position & rotate Front Cover
+    const frontAngle = this.frontProgress * Math.PI;
+    const frontY = THREE.MathUtils.lerp(
+      this.coverThick * 1.5 + this.stackThick,
+      this.coverThick * 0.5,
+      this.frontProgress
+    );
+    this.frontCoverPivot.position.y = frontY;
+    this.frontCoverPivot.rotation.z = frontAngle;
+
+    // Position & rotate Back Cover
+    const backAngle = this.backProgress * Math.PI;
+    const backY = THREE.MathUtils.lerp(
+      this.coverThick * 0.5,
+      this.coverThick * 1.5 + this.stackThick,
+      this.backProgress
+    );
+    this.backCoverPivot.position.y = backY;
+    this.backCoverPivot.rotation.z = backAngle;
+
+    // Dynamic Spine position & rotation
+    const spineMidY = THREE.MathUtils.lerp(
+      this.coverThick + this.stackThick * 0.5,
+      this.coverThick * 0.45,
+      openFactor
+    );
+    const spineRot = THREE.MathUtils.lerp(0, Math.PI * 0.5, openFactor);
+    this.spineMesh.position.set(0, spineMidY, 0);
+    this.spineMesh.rotation.z = spineRot;
+
+    // Smoothly compute left/right stack fractions from active sheets
+    let turnedExact = Math.max(0, Math.min(this.totalSheets, this.state - 1));
+    // Refine stack height by subtracting/adding in-flight progress
+    for (const sheet of this.sheets.values()) {
+      if (Math.abs(sheet.progress - sheet.target) > 0.001) {
+        const step = Math.min(1, dt * 5.8);
+        sheet.progress = THREE.MathUtils.lerp(sheet.progress, sheet.target, step);
+        if (Math.abs(sheet.progress - sheet.target) < 0.002) {
+          sheet.progress = sheet.target;
+        }
+      }
+      if (sheet.target === 1 && sheet.progress < 1) turnedExact -= (1 - sheet.progress);
+      if (sheet.target === 0 && sheet.progress > 0) turnedExact += sheet.progress;
+    }
+
+    const leftFrac = THREE.MathUtils.clamp(turnedExact / Math.max(1, this.totalSheets), 0, 1);
+    const rightFrac = 1 - leftFrac;
+
+    const rightH = Math.max(0.004, this.stackThick * rightFrac);
+    const leftH = Math.max(0.004, this.stackThick * leftFrac);
+
+    this.rightStackMesh.scale.y = rightH;
+    this.rightStackMesh.position.set(this.pageW / 2 - 0.015, this.coverThick + rightH / 2, 0);
+    this.rightStackMesh.visible = rightFrac > 0.015;
+
+    this.leftStackMesh.scale.y = leftH;
+    this.leftStackMesh.position.set(-this.pageW / 2 + 0.015, this.coverThick + leftH / 2, 0);
+    this.leftStackMesh.visible = leftFrac > 0.015;
+
+    // Deform & prune sheets
+    const turnedCount = Math.max(0, Math.min(this.totalSheets, this.state - 1));
+    const toRemove = [];
+
+    for (const [idx, sheet] of this.sheets.entries()) {
+      const isAnimating = Math.abs(sheet.progress - sheet.target) > 0.002;
+      const isTopLeft = idx === turnedCount - 1;
+      const isTopRight = idx === turnedCount;
+
+      if (!isAnimating && !isTopLeft && !isTopRight) {
+        toRemove.push(idx);
+        continue;
+      }
+
+      // Hide sheets when completely closed so they don't poke through covers
+      const hideClosed = (this.frontProgress < 0.03) || (this.backProgress > 0.97);
+      sheet.group.visible = !hideClosed;
+      if (!hideClosed) {
+        this.deformSheet(sheet, openFactor);
+      }
+    }
+
+    for (const idx of toRemove) {
+      const s = this.sheets.get(idx);
+      this.sheetsGroup.remove(s.group);
+      s.frontGeo.dispose();
+      s.backGeo.dispose();
+      s.frontMat.dispose();
+      s.backMat.dispose();
+      this.sheets.delete(idx);
+    }
+  }
+}
+
+const book = new Book3D();
+
+// ============================================================================
+// 6. UI, INTERACTION, RAYCASTING & PDF UPLOAD
+// ============================================================================
+const ui = {
+  bookName: document.getElementById('book-name'),
+  slider: document.getElementById('page-slider'),
+  indicator: document.getElementById('page-indicator'),
+  btnFirst: document.getElementById('btn-first'),
+  btnPrev: document.getElementById('btn-prev'),
+  btnNext: document.getElementById('btn-next'),
+  btnLast: document.getElementById('btn-last'),
+  btnAuto: document.getElementById('btn-auto'),
+  btnTheme: document.getElementById('btn-theme'),
+  btnResetCam: document.getElementById('btn-reset-cam'),
+  pdfInput: document.getElementById('pdf-input'),
+  dropOverlay: document.getElementById('drop-overlay'),
+  toast: document.getElementById('toast'),
+  toastText: document.getElementById('toast-text'),
+  toastSpinner: document.getElementById('toast-spinner'),
+  hintPill: document.getElementById('hint-pill')
+};
+
+function showToast(msg, loading = true, duration = 0) {
+  ui.toastText.textContent = msg;
+  ui.toastSpinner.style.display = loading ? 'block' : 'none';
+  ui.toast.classList.add('visible');
+  if (duration > 0) {
+    setTimeout(() => ui.toast.classList.remove('visible'), duration);
+  }
+}
+
+function hideToast() {
+  ui.toast.classList.remove('visible');
+}
+
+function updateUI() {
+  const maxState = book.totalSheets + 2;
+  ui.slider.max = maxState;
+  ui.slider.value = book.state;
+
+  if (book.state === 0) {
+    ui.indicator.textContent = 'Front Cover';
+  } else if (book.state === maxState) {
+    ui.indicator.textContent = 'Back Cover';
+  } else {
+    const turned = book.state - 1;
+    const totalInner = book.totalSheets * 2;
+    if (turned === 0) {
+      ui.indicator.textContent = `Page 1 / ${totalInner}`;
+    } else if (turned === book.totalSheets) {
+      ui.indicator.textContent = `Page ${totalInner} / ${totalInner}`;
+    } else {
+      const leftP = turned * 2;
+      const rightP = turned * 2 + 1;
+      ui.indicator.textContent = `Pages ${leftP}–${rightP}`;
+    }
+  }
+}
+updateUI();
+
+// Navigation buttons
+ui.btnFirst.addEventListener('click', () => book.setState(0));
+ui.btnPrev.addEventListener('click', () => book.setState(book.state - 1));
+ui.btnNext.addEventListener('click', () => book.setState(book.state + 1));
+ui.btnLast.addEventListener('click', () => book.setState(book.totalSheets + 2));
+ui.slider.addEventListener('input', (e) => book.setState(parseInt(e.target.value, 10)));
+
+// Auto-flip mode
+let autoFlipTimer = null;
+ui.btnAuto.addEventListener('click', () => {
+  if (autoFlipTimer) {
+    clearInterval(autoFlipTimer);
+    autoFlipTimer = null;
+    ui.btnAuto.classList.remove('active');
+  } else {
+    ui.btnAuto.classList.add('active');
+    if (book.state >= book.totalSheets + 2) book.setState(0);
+    autoFlipTimer = setInterval(() => {
+      if (book.state < book.totalSheets + 2) {
+        book.setState(book.state + 1);
+      } else {
+        book.setState(0);
+      }
+    }, 1800);
+  }
+});
+
+// Lighting Theme Switcher
+ui.btnTheme.addEventListener('click', () => {
+  currentThemeIdx = (currentThemeIdx + 1) % themes.length;
+  const t = themes[currentThemeIdx];
+  scene.background.setHex(t.bg);
+  scene.fog.color.setHex(t.fog);
+  hemiLight.color.setHex(t.hemiSky);
+  hemiLight.groundColor.setHex(t.hemiGround);
+  hemiLight.intensity = t.hemiInt;
+  keyLight.color.setHex(t.keyColor);
+  keyLight.intensity = t.keyInt;
+  rimLight.color.setHex(t.rimColor);
+  rimLight.intensity = t.rimInt;
+  deskMat.color.setHex(t.deskColor);
+  showToast(`Lighting: ${t.name}`, false, 1600);
+});
+
+// Reset Camera smoothly
+let camLerpTarget = null;
+ui.btnResetCam.addEventListener('click', () => {
+  camLerpTarget = { pos: defaultCamPos.clone(), target: defaultTarget.clone() };
+});
+
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') {
+    e.preventDefault();
+    book.setState(book.state + 1);
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    book.setState(book.state - 1);
+  } else if (e.key === 'Home') {
+    book.setState(0);
+  } else if (e.key === 'End') {
+    book.setState(book.totalSheets + 2);
+  }
+});
+
+// Click-to-turn on 3D book (smart click vs orbit-drag detection)
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  downPos = { x: e.clientX, y: e.clientY };
+  camLerpTarget = null;
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  const dx = e.clientX - downPos.x;
+  const dy = e.clientY - downPos.y;
+  if (Math.hypot(dx, dy) > 6) return; // User was orbiting
+
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  const hits = raycaster.intersectObjects(book.root.children, true);
+  if (hits.length > 0) {
+    const hitPoint = hits[0].point;
+    const localX = hitPoint.x - book.root.position.x;
+
+    // Fade out hint after first interaction
+    ui.hintPill.style.opacity = '0';
+
+    if (book.state === 0) {
+      book.setState(1);
+    } else if (book.state === book.totalSheets + 2) {
+      book.setState(book.state - 1);
+    } else {
+      if (localX >= 0) {
+        book.setState(book.state + 1);
+      } else {
+        book.setState(book.state - 1);
+      }
+    }
+  }
+});
+
+// PDF File Handler
+async function handlePDFFile(file) {
+  if (!file || (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf')) {
+    showToast('Please select a valid PDF file.', false, 2400);
+    return;
+  }
+  if (!window.pdfjsLib) {
+    showToast('PDF engine failed to load. Check internet connection.', false, 3000);
+    return;
+  }
+
+  showToast(`Converting "${file.name}" to 3D book...`, true);
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const firstPage = await pdfDoc.getPage(1);
+    const vp = firstPage.getViewport({ scale: 1 });
+    const aspect = vp.width / vp.height;
+
+    book.loadPDFBook(pdfDoc, file.name, aspect);
+    ui.bookName.textContent = `${file.name} (${pdfDoc.numPages} pages)`;
+    hideToast();
+    showToast(`Bound "${file.name}" (${pdfDoc.numPages} pages) — Click to open!`, false, 2800);
+
+    // Smoothly open cover after a brief moment to show off the 3D book
+    camLerpTarget = { pos: defaultCamPos.clone(), target: defaultTarget.clone() };
+  } catch (err) {
+    console.error(err);
+    showToast('Could not read this PDF file.', false, 3000);
+  }
+}
+
+ui.pdfInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) {
+    handlePDFFile(e.target.files[0]);
+    e.target.value = '';
+  }
+});
+
+// Global Drag & Drop
+let dragCounter = 0;
+window.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  dragCounter++;
+  ui.dropOverlay.classList.add('visible');
+});
+window.addEventListener('dragover', (e) => {
+  e.preventDefault();
+});
+window.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    ui.dropOverlay.classList.remove('visible');
+  }
+});
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  ui.dropOverlay.classList.remove('visible');
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    handlePDFFile(e.dataTransfer.files[0]);
+  }
+});
+
+// Resize Handler
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ============================================================================
+// 7. ANIMATION LOOP
+// ============================================================================
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  book.update(dt);
+
+  // Subtle floating dust motion
+  dustPoints.rotation.y = elapsed * 0.025;
+  dustPoints.position.y = Math.sin(elapsed * 0.4) * 0.08;
+
+  // Smooth camera reset lerp
+  if (camLerpTarget) {
+    camera.position.lerp(camLerpTarget.pos, Math.min(1, dt * 5));
+    controls.target.lerp(camLerpTarget.target, Math.min(1, dt * 5));
+    if (camera.position.distanceTo(camLerpTarget.pos) < 0.02) {
+      camLerpTarget = null;
+    }
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+</script>
+</body>
+</html>
